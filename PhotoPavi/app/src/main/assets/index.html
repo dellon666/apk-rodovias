@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PhotoPavi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css?family=Roboto+Mono:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Roboto Mono', monospace;
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #cameraFeed {
+            min-width: 100%;
+            min-height: 100%;
+            width: auto;
+            height: auto;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: -1;
+            object-fit: cover;
+        }
+
+        .vignette::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            box-shadow: inset 0 0 150px rgba(0, 0, 0, 0.8);
+            pointer-events: none;
+        }
+
+        #work-status-panel button, #direction-panel button, #service-panel button {
+            border: 1px solid #4a5568;
+            background-color: #2d3748;
+            color: #cbd5e0;
+            border-radius: 0.375rem;
+            padding: 0.5rem 0;
+            font-size: 0.75rem;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        .btn-active {
+            background-color: #0891b2 !important;
+            color: white !important;
+            border-color: #67e8f9 !important;
+            font-weight: bold;
+        }
+
+        #live-legend-overlay {
+            position: absolute;
+            pointer-events: none;
+            padding: 8px;
+            text-shadow: 0px 0px 6px black, 0px 0px 6px black;
+            font-weight: bold;
+            color: white;
+            font-size: 14px;
+            white-space: pre;
+            text-align: right;
+            bottom: 6rem;
+            right: 0.5rem;
+        }
+
+        #dossier-selector {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%230097A7%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E');
+            background-repeat: no-repeat;
+            background-position: right .7em top 50%, 0 0;
+            background-size: .65em auto, 100%;
+        }
+    </style>
+</head>
+<body class="bg-black text-white h-screen w-screen overflow-hidden flex flex-col">
+
+<video id="cameraFeed" autoplay playsinline muted></video>
+<div class="absolute top-0 left-0 w-full h-full vignette"></div>
+<canvas id="photoCanvas" class="hidden"></canvas>
+
+<div id="ui-overlay" class="relative w-full h-full z-10 flex flex-col">
+    <header id="hub-panel" class="hidden absolute top-4 left-4 right-4 bg-black bg-opacity-70 p-3 rounded-lg backdrop-blur-sm border border-gray-700 max-h-[calc(100vh-150px)] overflow-y-auto">
+        <div class="flex items-center justify-between">
+            <h1 class="text-lg font-bold text-cyan-400">HUB TÁTICO</h1>
+            <div id="connection-status-icon" class="w-4 h-4 rounded-full bg-yellow-500 animate-pulse"></div>
+        </div>
+
+        <div id="status-display" class="text-sm mt-3 space-y-2">
+            <div class="flex items-center"><svg class="w-5 h-5 mr-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg><span id="gps-status-text">Inicializando...</span><span id="gps-accuracy" class="ml-2 text-xs text-gray-500"></span></div>
+            <div class="flex items-center"><svg class="w-5 h-5 mr-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg><span id="kml-status-text">Aguardando Dossiê...</span></div>
+            <div class="flex items-center pt-1"><svg class="w-5 h-5 mr-2 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg><span id="marker-status-text" class="font-bold">N/A</span></div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-gray-700">
+            <h2 class="text-xs text-gray-400 uppercase mb-2">Gerenciador de Dossiês</h2>
+            <select id="dossier-selector" class="w-full bg-gray-900 border border-gray-600 rounded-md text-white text-xs p-2 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 mb-2"></select>
+            <div class="grid grid-cols-2 gap-2">
+                <label for="kml-input" class="w-full text-center block cursor-pointer bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-md text-sm transition-colors">Adicionar Novo</label>
+                <input type="file" id="kml-input" class="hidden" accept=".kml,application/vnd.google-earth.kml+xml">
+                <button id="delete-dossier-btn" class="w-full text-center block cursor-pointer bg-red-800 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-md text-sm transition-colors">Excluir</button>
+            </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-gray-700 space-y-3">
+            <div>
+                <h2 class="text-xs text-gray-400 uppercase mb-2">Status da Obra</h2>
+                <div id="work-status-panel" class="grid grid-cols-3 gap-2">
+                    <button class="work-status-btn btn-active" data-prefix="KM INICIAL">Inicial</button>
+                    <button class="work-status-btn" data-prefix="KM FINAL">Final</button>
+                    <button class="work-status-btn" data-prefix="KM">Nenhum</button>
+                </div>
+            </div>
+            <div>
+                <h2 class="text-xs text-gray-400 uppercase mb-2">Sentido</h2>
+                <div id="direction-panel" class="grid grid-cols-2 gap-2">
+                    <button class="direction-btn btn-active" data-direction="CRESCENTE">Crescente</button>
+                    <button class="direction-btn" data-direction="DECRESCENTE">Decrescente</button>
+                </div>
+            </div>
+            <div>
+                <h2 class="text-xs text-gray-400 uppercase mb-2">Serviço Ativo: <span id="active-service-display" class="text-cyan-400 font-bold">NENHUM</span></h2>
+                <div id="service-panel" class="grid grid-cols-2 gap-2">
+                    <button class="service-btn" data-service="LIMPEZA DE DRENAGEM E MEIO FIO">Drenagem/Meio Fio</button>
+                    <button class="service-btn" data-service="LIMPEZA DO CANTEIRO CENTRAL">Canteiro Central</button>
+                    <button class="service-btn" data-service="ROÇADA MANUAL">Roçada Manual</button>
+                    <button class="service-btn" data-service="SEPULTAMENTO DE ANIMAIS">Sepult. Animais</button>
+                    <button class="service-btn" data-service="TAPA BURACOS EMERGÊNCIAIS">Tapa Buracos</button>
+                    <button class="service-btn" data-service="SINALIZAÇÃO FAIXA 1">Sinalização Fx 1</button>
+                    <button class="service-btn" data-service="SINALIZAÇÃO FAIXA 2">Sinalização Fx 2</button>
+                </div>
+                <div class="mt-2">
+                    <input type="text" id="custom-service-input" placeholder="Ou digite um serviço/obs aqui..." class="w-full bg-gray-900 border border-gray-600 rounded-md text-white text-xs p-2 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="absolute top-4 right-4 z-20">
+        <button id="toggle-hub-button" class="w-12 h-12 bg-black bg-opacity-50 rounded-full flex items-center justify-center backdrop-blur-sm border border-gray-700">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        </button>
+    </div>
+
+    <div id="live-legend-overlay"></div>
+
+    <footer class="absolute bottom-8 left-0 w-full flex justify-center">
+        <button id="capture-button" class="w-20 h-20 bg-white rounded-full border-4 border-black border-opacity-50 flex items-center justify-center disabled:opacity-50 disabled:animate-none" disabled>
+            <div class="w-16 h-16 bg-white rounded-full border-2 border-gray-400 active:bg-red-500 transition-colors"></div>
+        </button>
+    </footer>
+</div>
+
+<div id="loading-overlay" class="hidden absolute top-0 left-0 w-full h-full bg-black bg-opacity-75 flex flex-col items-center justify-center z-20">
+    <div class="w-16 h-16 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin"></div>
+    <p class="mt-4 text-lg">Processando...</p>
+</div>
+
+<!-- DAN: Modal de confirmação para ações destrutivas -->
+<div id="confirm-modal" class="hidden absolute top-0 left-0 w-full h-full bg-black bg-opacity-75 flex flex-col items-center justify-center z-30">
+    <div class="bg-gray-800 p-6 rounded-lg shadow-lg border border-gray-600 text-center w-11/12 max-w-sm">
+        <p id="modal-text" class="mb-4">Tem certeza?</p>
+        <div class="flex justify-center gap-4">
+            <button id="modal-confirm-btn" class="bg-red-700 hover:bg-red-600 text-white font-bold py-2 px-6 rounded-md transition-colors">Confirmar</button>
+            <button id="modal-cancel-btn" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-6 rounded-md transition-colors">Cancelar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const video = document.getElementById('cameraFeed');
+        const canvas = document.getElementById('photoCanvas');
+        const captureButton = document.getElementById('capture-button');
+        const kmlInput = document.getElementById('kml-input');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const gpsStatusText = document.getElementById('gps-status-text');
+        const gpsAccuracyText = document.getElementById('gps-accuracy');
+        const kmlStatusText = document.getElementById('kml-status-text');
+        const markerStatusText = document.getElementById('marker-status-text');
+        const connectionStatusIcon = document.getElementById('connection-status-icon');
+        const activeServiceDisplay = document.getElementById('active-service-display');
+        const hubPanel = document.getElementById('hub-panel');
+        const toggleHubButton = document.getElementById('toggle-hub-button');
+        const customServiceInput = document.getElementById('custom-service-input');
+        const liveLegendOverlay = document.getElementById('live-legend-overlay');
+        const dossierSelector = document.getElementById('dossier-selector');
+        const deleteDossierBtn = document.getElementById('delete-dossier-btn');
+        // DAN: Elementos do Modal
+        const confirmModal = document.getElementById('confirm-modal');
+        const modalText = document.getElementById('modal-text');
+        const modalConfirmBtn = document.getElementById('modal-confirm-btn');
+        const modalCancelBtn = document.getElementById('modal-cancel-btn');
+
+        let roadData = [];
+        let currentUserLocation = null;
+        let currentKmMarker = "Aguardando GPS e Dossiê...";
+        let roadNameFromKML = "Rodovia";
+        let imageCapture = null;
+        let selectedService = "NENHUM";
+        let customServiceText = "";
+        let workStatusPrefix = "KM INICIAL";
+        let direction = "CRESCENTE";
+        let actionToConfirm = null;
+
+        const DOSSIERS_STORAGE_KEY = 'photopavi_dossiers';
+        const ACTIVE_DOSSIER_ID_KEY = 'photopavi_activeDossierId';
+
+        class GpsPoint { constructor(latitude, longitude, accuracy, altitude) { this.latitude = latitude; this.longitude = longitude; this.accuracy = accuracy; this.altitude = altitude; } }
+        class RoadPoint { constructor(point, kilometer, name) { this.point = point; this.kilometer = kilometer; this.name = name; } }
+
+        const PositionalInferenceEngine = {
+            findKilometerMarker(userLocation, roadData, prefix, direction) {
+                if (roadData.length < 2) return "Dados insuficientes.";
+                if (!userLocation) return "Aguardando sinal GPS...";
+                let closestSegmentIndex = -1; let minDistance = Infinity;
+                for (let i = 0; i < roadData.length - 1; i++) {
+                    const distance = this.distanceToSegment(userLocation, roadData[i].point, roadData[i + 1].point);
+                    if (distance < minDistance) { minDistance = distance; closestSegmentIndex = i; }
+                }
+                if (minDistance > 0.1) return `Fora da área de operação. Dist: ${(minDistance * 1000).toFixed(0)}m`;
+                const startPoint = roadData[closestSegmentIndex]; const endPoint = roadData[closestSegmentIndex + 1];
+                const segmentVector = { lat: endPoint.point.latitude - startPoint.point.latitude, lon: endPoint.point.longitude - startPoint.point.longitude };
+                const userVector = { lat: userLocation.latitude - startPoint.point.latitude, lon: userLocation.longitude - startPoint.point.longitude };
+                const segmentLengthSq = segmentVector.lat ** 2 + segmentVector.lon ** 2;
+                if (segmentLengthSq === 0) return `${prefix} ${startPoint.kilometer.toFixed(3)} ${roadNameFromKML} ${direction} GO`.replace('NENHUM ', '');
+                const t = (userVector.lat * segmentVector.lat + userVector.lon * segmentVector.lon) / segmentLengthSq;
+                const ratio = Math.max(0, Math.min(1, t));
+                const interpolatedKm = startPoint.kilometer + (endPoint.kilometer - startPoint.kilometer) * ratio;
+                const km = Math.floor(interpolatedKm);
+                const meters = Math.round((interpolatedKm - km) * 1000);
+                return `${prefix} ${km}+${String(meters).padStart(3, '0')} ${roadNameFromKML} ${direction} GO`.replace('NENHUM ', '');
+            },
+            haversineDistance(p1, p2) {
+                const R = 6371; const dLat = (p2.latitude - p1.latitude) * Math.PI / 180; const dLon = (p2.longitude - p1.longitude) * Math.PI / 180;
+                const a = Math.sin(dLat / 2) ** 2 + Math.cos(p1.latitude * Math.PI / 180) * Math.cos(p2.latitude * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+                return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+            },
+            distanceToSegment(p, v, w) {
+                const l2 = (v.latitude - w.latitude) ** 2 + (v.longitude - w.longitude) ** 2; if (l2 == 0.0) return this.haversineDistance(p, v);
+                let t = ((p.latitude - v.latitude) * (w.latitude - v.latitude) + (p.longitude - v.longitude) * (w.longitude - v.longitude)) / l2;
+                t = Math.max(0, Math.min(1, t));
+                const projection = new GpsPoint(v.latitude + t * (w.latitude - v.latitude), v.longitude + t * (w.longitude - v.longitude));
+                return this.haversineDistance(p, projection);
+            }
+        };
+
+        function parseKML(kmlText) {
+            try {
+                const parser = new DOMParser(); const xmlDoc = parser.parseFromString(kmlText, "text/xml");
+                if (xmlDoc.getElementsByTagName("parsererror").length) { throw new Error("Erro de parsing no KML."); }
+                const placemarks = xmlDoc.getElementsByTagName('Placemark'); const points = [];
+                if (placemarks.length === 0) return [];
+                for (let pm of placemarks) {
+                    const nameTag = pm.getElementsByTagName('name')[0]; const coordsTag = pm.getElementsByTagName('coordinates')[0];
+                    if (nameTag && coordsTag) {
+                        const name = nameTag.textContent.trim().replace(',', '.'); const kmMatch = name.match(/(\d+(\.\d+)?)/);
+                        if (kmMatch) {
+                            const kilometer = parseFloat(kmMatch[0]); const coords = coordsTag.textContent.trim().split(',').map(c => parseFloat(c.trim()));
+                            if (coords.length >= 2 && !isNaN(coords[0]) && !isNaN(coords[1])) {
+                                points.push(new RoadPoint(new GpsPoint(coords[1], coords[0]), kilometer, name));
+                            }
+                        }
+                    }
+                }
+                points.sort((a, b) => a.kilometer - b.kilometer); return points;
+            } catch (e) { console.error("Erro fatal ao processar KML:", e); return []; }
+        }
+
+        // DAN: CORREÇÃO - Esta função agora lida com segurança com o localStorage vazio.
+        function getSavedDossiers() {
+            const dossiersJSON = localStorage.getItem(DOSSIERS_STORAGE_KEY);
+            return dossiersJSON ? JSON.parse(dossiersJSON) : [];
+        }
+
+        function saveDossiers(dossiers) { localStorage.setItem(DOSSIERS_STORAGE_KEY, JSON.stringify(dossiers)); }
+        function getActiveDossierId() { return localStorage.getItem(ACTIVE_DOSSIER_ID_KEY); }
+        function setActiveDossierId(id) { localStorage.setItem(ACTIVE_DOSSIER_ID_KEY, id); }
+
+        function processDossierContent(content, name) {
+            roadNameFromKML = name.match(/^([A-Z0-9]+)/i) ? name.match(/^([A-Z0-9]+)/i)[1].toUpperCase() : "Rodovia";
+            roadData = parseKML(content);
+            if (roadData.length > 0) {
+                kmlStatusText.textContent = `[VÁLIDO] ${roadData.length} marcadores.`; kmlStatusText.className = 'text-green-400';
+                captureButton.disabled = false; captureButton.classList.add('animate-pulse');
+            } else {
+                kmlStatusText.textContent = `[INVÁLIDO] Nenhum KM encontrado.`; kmlStatusText.className = 'text-red-500';
+                roadData = []; captureButton.disabled = true; captureButton.classList.remove('animate-pulse');
+            }
+            updateStatusDisplay();
+        }
+
+        function clearDossierData() {
+            roadData = []; roadNameFromKML = "Rodovia";
+            kmlStatusText.textContent = "Nenhum dossiê ativo."; kmlStatusText.className = '';
+            captureButton.disabled = true; captureButton.classList.remove('animate-pulse');
+            updateStatusDisplay();
+        }
+
+        function populateDossierSelector() {
+            const dossiers = getSavedDossiers(); let activeId = getActiveDossierId();
+            dossierSelector.innerHTML = '';
+            if (dossiers.length === 0) {
+                dossierSelector.add(new Option("Nenhum dossiê salvo", ""));
+                deleteDossierBtn.disabled = true; clearDossierData(); return;
+            }
+            deleteDossierBtn.disabled = false;
+            if (!activeId || !dossiers.some(d => d.id == activeId)) {
+                activeId = dossiers[0].id; setActiveDossierId(activeId);
+            }
+            dossiers.forEach(dossier => {
+                const option = new Option(dossier.name, dossier.id);
+                if (dossier.id == activeId) option.selected = true;
+                dossierSelector.add(option);
+            });
+            const activeDossier = dossiers.find(d => d.id == activeId);
+            if (activeDossier) { processDossierContent(activeDossier.content, activeDossier.name);
+            } else { clearDossierData(); }
+        }
+
+        function generateLegendText() {
+            const date = new Date();
+            const formattedDate = date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const line1 = formattedDate; const line2 = currentKmMarker;
+            const line3 = (customServiceText.trim() !== "") ? customServiceText.toUpperCase() : selectedService.toUpperCase();
+            const lat = `Lat: ${currentUserLocation?.latitude?.toFixed(6) || 'N/A'}`;
+            const lon = `Lon: ${currentUserLocation?.longitude?.toFixed(6) || 'N/A'}`;
+            const alt = `Alt: ${currentUserLocation?.altitude ? currentUserLocation.altitude.toFixed(2) + 'm' : 'N/A'}`;
+            return [line1, line2, line3, `${lat} ${lon} ${alt}`];
+        }
+
+        function updateStatusDisplay() {
+            let currentMarker = "N/A";
+            if (roadData.length > 0 && currentUserLocation) { currentMarker = PositionalInferenceEngine.findKilometerMarker(currentUserLocation, roadData, workStatusPrefix, direction);
+            } else if (roadData.length > 0) { currentMarker = "Aguardando sinal GPS..."; }
+            gpsStatusText.textContent = currentUserLocation ? "[SINAL OK]" : "[BUSCANDO SINAL...]";
+            gpsStatusText.className = currentUserLocation ? 'text-green-400' : 'text-yellow-400';
+            gpsAccuracyText.textContent = currentUserLocation ? `(±${currentUserLocation.accuracy.toFixed(1)}m)` : '';
+            markerStatusText.textContent = currentMarker; currentKmMarker = currentMarker;
+            liveLegendOverlay.innerText = generateLegendText().join('\n');
+        }
+
+        async function initialize() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+                video.srcObject = stream; imageCapture = new ImageCapture(stream.getVideoTracks()[0]);
+                connectionStatusIcon.className = 'w-4 h-4 rounded-full bg-green-500';
+                navigator.geolocation.watchPosition(
+                    (p) => { currentUserLocation = new GpsPoint(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.coords.altitude); updateStatusDisplay(); },
+                    (e) => { currentUserLocation = null; gpsStatusText.textContent = `[ERRO: ${e.message}]`; gpsStatusText.className = 'text-red-500'; updateStatusDisplay(); },
+                    { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+                );
+            } catch (err) {
+                console.error("Erro de inicialização:", err); gpsStatusText.textContent = `[ERRO FATAL]`; gpsStatusText.className = 'text-red-500';
+                connectionStatusIcon.className = 'w-4 h-4 rounded-full bg-red-500';
+            }
+            populateDossierSelector();
+        }
+
+        kmlInput.addEventListener('change', (event) => {
+            const file = event.target.files[0]; if (!file) return;
+            loadingOverlay.classList.remove('hidden');
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const dossiers = getSavedDossiers();
+                    const newDossier = { id: Date.now().toString(), name: file.name, content: e.target.result };
+                    dossiers.push(newDossier); saveDossiers(dossiers);
+                    setActiveDossierId(newDossier.id); populateDossierSelector();
+                } catch (err) { kmlStatusText.textContent = `[ERRO NO ARQUIVO]`; kmlStatusText.className = 'text-red-500'; }
+                finally { loadingOverlay.classList.add('hidden'); kmlInput.value = ''; }
+            };
+            reader.onerror = () => { loadingOverlay.classList.add('hidden'); kmlStatusText.textContent = `[ERRO DE LEITURA]`; };
+            reader.readAsText(file);
+        });
+
+        // DAN: Lógica do Modal de Confirmação
+        function showConfirmationModal(text, onConfirm) {
+            modalText.textContent = text; actionToConfirm = onConfirm;
+            confirmModal.classList.remove('hidden');
+        }
+        modalConfirmBtn.addEventListener('click', () => {
+            if (actionToConfirm) actionToConfirm();
+            confirmModal.classList.add('hidden'); actionToConfirm = null;
+        });
+        modalCancelBtn.addEventListener('click', () => {
+            confirmModal.classList.add('hidden'); actionToConfirm = null;
+        });
+
+        deleteDossierBtn.addEventListener('click', () => {
+            const selectedId = dossierSelector.value;
+            const selectedOption = dossierSelector.options[dossierSelector.selectedIndex];
+            if (!selectedId || !selectedOption) return;
+            const dossierName = selectedOption.text;
+            showConfirmationModal(`Tem certeza que deseja excluir o dossiê "${dossierName}"?`, () => {
+                let dossiers = getSavedDossiers().filter(d => d.id !== selectedId);
+                saveDossiers(dossiers);
+                if(getActiveDossierId() === selectedId) localStorage.removeItem(ACTIVE_DOSSIER_ID_KEY);
+                populateDossierSelector();
+            });
+        });
+
+        dossierSelector.addEventListener('change', (e) => {
+            const selectedId = e.target.value;
+            if (!selectedId) { clearDossierData(); return; }
+            setActiveDossierId(selectedId); populateDossierSelector();
+        });
+
+        toggleHubButton.addEventListener('click', () => hubPanel.classList.toggle('hidden'));
+
+        function setupButtonPanel(panelSelector, btnClass, activeCallback) {
+            const panel = document.querySelector(panelSelector);
+            panel.addEventListener('click', (e) => {
+                if (!e.target.matches(btnClass)) return;
+                panel.querySelectorAll(btnClass).forEach(btn => btn.classList.remove('btn-active'));
+                e.target.classList.add('btn-active');
+                activeCallback(e.target); updateStatusDisplay();
+            });
+        }
+        setupButtonPanel('#work-status-panel', '.work-status-btn', (btn) => workStatusPrefix = btn.dataset.prefix);
+        setupButtonPanel('#direction-panel', '.direction-btn', (btn) => direction = btn.dataset.direction);
+        setupButtonPanel('#service-panel', '.service-btn', (btn) => {
+            selectedService = btn.dataset.service; customServiceInput.value = ""; customServiceText = "";
+            activeServiceDisplay.textContent = selectedService.split(" ")[0];
+        });
+
+        customServiceInput.addEventListener('input', (e) => {
+            customServiceText = e.target.value;
+            if (customServiceText.trim() !== "") {
+                document.querySelectorAll('.service-btn.btn-active').forEach(btn => btn.classList.remove('btn-active'));
+                selectedService = "NENHUM"; activeServiceDisplay.textContent = "PERSONALIZADO";
+            } else if (selectedService === "NENHUM") { activeServiceDisplay.textContent = "NENHUM"; }
+            updateStatusDisplay();
+        });
+
+        captureButton.addEventListener('click', async () => {
+            if (!imageCapture) return;
+            loadingOverlay.classList.remove('hidden');
+            try {
+                const blob = await imageCapture.takePhoto(); const img = await createImageBitmap(blob);
+                canvas.width = img.width; canvas.height = img.height;
+                const context = canvas.getContext('2d'); context.drawImage(img, 0, 0);
+                const lines = generateLegendText(); const shorterSide = Math.min(canvas.width, canvas.height);
+                const fontSize = Math.round(shorterSide / 40);
+                context.font = `bold ${fontSize}px "Roboto Mono", monospace`;
+                context.textBaseline = 'bottom'; context.textAlign = 'right'; context.fillStyle = 'white'; context.strokeStyle = 'black';
+                context.lineWidth = fontSize / 4; const padding = fontSize * 1.5;
+                lines.reverse().forEach((line, index) => {
+                    const xPos = canvas.width - padding; const yPos = canvas.height - (padding + (index * (fontSize + 12)));
+                    context.strokeText(line, xPos, yPos); context.fillText(line, xPos, yPos);
+                });
+                canvas.toBlob(blob => {
+                    const reader = new FileReader();
+                    reader.onload = function () {
+                        const base64Data = reader.result.split(',')[1];
+                        if (window.Android && typeof window.Android.saveImageToGallery === 'function') {
+                            window.Android.saveImageToGallery(base64Data);
+                        } else {
+                            console.log("Interface Android não encontrada. Baixando a imagem localmente.");
+                            const link = document.createElement('a');
+                            link.download = `PhotoPavi_${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;
+                            link.href = reader.result; document.body.appendChild(link);
+                            link.click(); document.body.removeChild(link);
+                        }
+                    };
+                    reader.readAsDataURL(blob);
+                }, 'image/jpeg', 0.95);
+            } catch (error) { console.error("Erro ao capturar foto:", error);
+            } finally { loadingOverlay.classList.add('hidden'); }
+        });
+
+        initialize();
+    });
+</script>
+</body>
+</html>
+

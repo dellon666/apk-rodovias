@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DAN: Este é o recurso visual que estava faltando. Um gradiente radial. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:type="radial"
+        android:gradientRadius="80%p"
+        android:startColor="@android:color/transparent"
+        android:endColor="#A6000000" />
+</shape>
